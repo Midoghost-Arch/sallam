@@ -136,7 +136,7 @@
      <div class="fields" id="inputs"></div>
      <p class="lbl" style="margin-top:12px">الخطوات واحدة واحدة</p>
      <div id="steps"></div>
-     <p class="note">اللي جنبه «افتراضي» رقم متعارف عليه في المقاولات المصرية — غيّره زي ما تحب.</p>
+     <p class="note">اللي جنبه «افتراضي» رقم متعارف عليه في المقاولات المصرية — غيّره زي ما تحب. طول الكمرة لو سيبته فاضي بيتحسب = عرض السلم، ولو عندك كمرة خارجية بطول مختلف حط عددها وطولها.</p>
   </div></div>
 </div>
 <script>
@@ -160,7 +160,10 @@
     {k:'nl', l:'عدد البسطات', u:'عدد', d:'2', note:'افتراضي'},
     {k:'bw', l:'عرض الكمرة', u:'م', d:'0.25', note:'افتراضي'},
     {k:'bh', l:'عمق الكمرة', u:'م', d:'0.60', note:'افتراضي'},
-    {k:'nb', l:'عدد الكمرات', u:'عدد', d:'2', note:'افتراضي'}
+    {k:'nb', l:'عدد الكمرات', u:'عدد', d:'2', note:'افتراضي'},
+    {k:'Lbm', l:'طول الكمرة', u:'م', d:'', hint:1},
+    {k:'nbx', l:'عدد كمرات خارجية', u:'عدد', d:'0', note:'افتراضي'},
+    {k:'Lbx', l:'طول الكمرة الخارجية', u:'م', d:'', hint:1}
   ];
 
   function buildInputs() {
@@ -169,7 +172,7 @@
       x = IN[i];
       h += '<div class="fl"><span>' + x.l + (x.note ? ' <b style="color:#8b9a94;font-weight:800">(' + x.note + ')</b>' : '') + '</span>'
         + '<input data-k="' + x.k + '" aria-label="' + x.l + '" inputmode="decimal" type="text" value="' + x.d + '">'
-        + '<span class="u">' + x.u + '</span></div>';
+        + '<span class="u">' + x.u + (x.hint ? ' — <span id="h_' + x.k + '"></span>' : '') + '</span></div>';
     }
     $('inputs').innerHTML = h;
   }
@@ -184,7 +187,8 @@
     for (i = 0; i < ins.length; i++) { el = ins[i]; v[el.dataset.k] = num(el.value); }
     var H = v.H, B = v.B, r0 = v.r, t = v.t, F = Math.max(1, Math.round(v.F || 1)),
         ts = v.ts, tl = v.tl, Lb = v.Lb, nl = Math.max(0, Math.round(v.nl || 0)),
-        bw = v.bw, bh = v.bh, nb = Math.max(0, Math.round(v.nb || 0));
+        bw = v.bw, bh = v.bh, nb = Math.max(0, Math.round(v.nb || 0)),
+        Lbm = v.Lbm, nbx = Math.max(0, Math.round(v.nbx || 0)), Lbx = v.Lbx;
     if (!H || !B || !r0 || !t) { $('sum').innerHTML = '<span>املا الأرقام الأول</span>'; $('steps').innerHTML = ''; return; }
 
     var risers = Math.ceil(H / r0);
@@ -197,8 +201,12 @@
     var vSlab = flen * B * ts * F;
     var vSteps = 0.5 * rAct * t * B * treads;
     var vLand = nl * B * Lb * tl;
-    var vBeam = nb * bw * bh * B;
-    var total = vSlab + vSteps + vLand + vBeam;
+    var LbEff = Lbm > 0 ? Lbm : B;
+    var vBeam = nb * LbEff * bh * bw;
+    var vBeamX = nbx * Lbx * bh * bw;
+    if ($('h_Lbm')) $('h_Lbm').textContent = Lbm > 0 ? 'اللي كتبته' : '= عرض السلم (' + f(B, 2) + ') افتراضي';
+    if ($('h_Lbx')) $('h_Lbx').textContent = nbx > 0 ? (Lbx > 0 ? '' : 'اكتب الطول') : 'لو مفيش، سيبها 0';
+    var total = vSlab + vSteps + vLand + vBeam + vBeamX;
     var ang = Math.atan2(riseF, runF) * 180 / Math.PI;
 
     $('sum').innerHTML = '<span>إجمالي خرسانة الدور</span><b>' + f(total, 2) + '<span class="u">م³</span></b>';
@@ -210,8 +218,13 @@
     h += step('تكعيب الشاحط', f(flen, 2) + ' × ' + f(B, 2) + ' × ' + f(ts, 2) + ' × ' + F + ' قلبة', f(vSlab, 3) + ' م³');
     h += step('تكعيب الدرجات (القلبة)', '0.5 × ' + f(rAct, 3) + ' × ' + f(t, 2) + ' × ' + f(B, 2) + ' × ' + treads + ' درجة', f(vSteps, 3) + ' م³');
     h += step('البسطات', nl + ' × ' + f(B, 2) + ' × ' + f(Lb, 2) + ' × ' + f(tl, 2), f(vLand, 3) + ' م³');
-    h += step('الكمرة', nb + ' × ' + f(bw, 2) + ' × ' + f(bh, 2) + ' × ' + f(B, 2), f(vBeam, 3) + ' م³');
-    h += step('الإجمالي', f(vSlab, 3) + ' + ' + f(vSteps, 3) + ' + ' + f(vLand, 3) + ' + ' + f(vBeam, 3), f(total, 2) + ' م³', true);
+    h += step('كمرات السلم', f(LbEff, 2) + ' × ' + f(bh, 2) + ' × ' + f(bw, 2) + ' × ' + nb + ' كمرة',
+      f(vBeam, 3) + ' م³' + (Lbm > 0 ? '' : ' (الطول = عرض السلم)'));
+    if (nbx > 0) {
+      h += step('كمرات خارجية', f(Lbx, 2) + ' × ' + f(bh, 2) + ' × ' + f(bw, 2) + ' × ' + nbx + ' كمرة', f(vBeamX, 3) + ' م³');
+    }
+    h += step('الإجمالي', f(vSlab, 3) + ' + ' + f(vSteps, 3) + ' + ' + f(vLand, 3) + ' + ' + f(vBeam, 3) + (nbx > 0 ? ' + ' + f(vBeamX, 3) : ''),
+      f(total, 2) + ' م³', true);
     h += '<p class="note">ميل السلم ≈ ' + f(ang, 1) + '° — الطول الأفقي للقلبة ' + f(runF, 2) + ' م والراسي ' + f(riseF, 2) + ' م.</p>';
     $('steps').innerHTML = h;
   }
