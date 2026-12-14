@@ -112,7 +112,10 @@
   }
 
   .sum b .u{font-size:14px}
-  .step{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 13px;margin-bottom:7px}
+    .instbtn{margin-inline-start:auto;height:32px;border-radius:10px;border:1.5px solid #cfe9dd;background:#fff;color:var(--green-d);
+    font-family:inherit;font-size:12px;font-weight:800;padding:0 10px;cursor:pointer}
+  .instbtn.hidden{display:none}
+.step{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 13px;margin-bottom:7px}
   .step .t{font-size:13px;font-weight:800}
   .step .f{font-size:11.5px;font-weight:700;color:var(--muted);margin-top:5px;line-height:1.7}
   .step .r{font-size:15px;font-weight:800;color:var(--green-d);margin-top:5px}
@@ -126,7 +129,7 @@
 </head>
 <body>
 <div id="app">
-  <header><span class="mark">س</span><h1>حصر السلم</h1></header>
+  <header><span class="mark">س</span><h1>حصر السلم</h1><button class="instbtn" id="instBtn">ثبّت التطبيق</button></header>
   <div class="view"><div class="scroll" id="scroll">
      <div class="sum" id="sum"></div>
      <p class="lbl">المدخلات — عدّل أي رقم</p>
@@ -212,6 +215,34 @@
     h += '<p class="note">ميل السلم ≈ ' + f(ang, 1) + '° — الطول الأفقي للقلبة ' + f(runF, 2) + ' م والراسي ' + f(riseF, 2) + ' م.</p>';
     $('steps').innerHTML = h;
   }
+
+
+  var installEvt = null, instBtn = $('instBtn');
+  function standalone() { try { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; } catch (e) { return false; } }
+  function toast(msg) {
+    var d = document.createElement('div');
+    d.textContent = msg;
+    d.style.cssText = 'position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:#0f1f1a;color:#fff;padding:10px 16px;border-radius:12px;font-weight:800;font-size:13px;z-index:90;max-width:88%;text-align:center';
+    document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2200);
+  }
+  if (standalone()) instBtn.classList.add('hidden');
+  window.addEventListener('beforeinstallprompt', function (e) {
+    try { e.preventDefault(); } catch (err) { }
+    installEvt = e;
+    try { document.documentElement.setAttribute('data-installable', '1'); } catch (err) { }
+  });
+  instBtn.addEventListener('click', function () {
+    if (!installEvt) { toast('من قائمة المتصفح ⋮ اختار «إضافة إلى الشاشة الرئيسية»'); return; }
+    installEvt.prompt();
+    installEvt.userChoice.then(function (r) {
+      if (r && r.outcome === 'accepted') { instBtn.classList.add('hidden'); toast('اتثبت — دوّر على الأيقونة'); }
+      installEvt = null;
+    }, function () { installEvt = null; });
+  });
+  window.addEventListener('appinstalled', function () {
+    try { document.documentElement.setAttribute('data-installed', '1'); } catch (e) { }
+    instBtn.classList.add('hidden');
+  });
 
   buildInputs();
 
