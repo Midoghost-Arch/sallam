@@ -197,11 +197,11 @@
     var total = vSlab + vSteps + vLand + vBeam;
     var ang = Math.atan2(riseF, runF) * 180 / Math.PI;
 
-    $('sum').innerHTML = 'إجمالي خرسانة الدور<b>' + f(total, 2) + '<span style="font-size:12px"> م³</span></b>';
+    $('sum').innerHTML = '<span>إجمالي خرسانة الدور</span><b>' + f(total, 2) + '<span class="u">م³</span></b>';
     var h = '';
     h += step('عدد القوائم', 'ارتفاع الدور ÷ ارتفاع القائمة = ' + f(H, 2) + ' ÷ ' + f(r0, 2) + ' = ' + f(H / r0, 2) + ' → نقرّب لفوق', risers + ' قائمة');
     h += step('القائمة الفعلية', f(H, 2) + ' ÷ ' + risers, f(rAct, 3) + ' م (' + f(rAct * 100, 1) + ' سم)');
-    h += step('عدد الدرجات', risers + ' − 1 = ' + treads + ' درجة (آخر قائمة بتطلع على البسطة)', 'في القلبة: ' + risers + ' ÷ ' + F + ' = ' + perFlight + ' قائمة → ' + treadsFlight + ' درجة');
+    h += step('عدد الدرجات', risers + ' − 1 = ' + treads + ' درجة (آخر قائمة بتطلع على البسطة)', 'في القلبة: ' + risers + ' ÷ ' + F + ' = ' + perFlight + ' قوائم → ' + treadsFlight + ' درجات');
     h += step('طول الشاحط', '√((' + treadsFlight + ' × ' + f(t, 2) + ')² + (' + perFlight + ' × ' + f(rAct, 3) + ')²) = √(' + f(runF, 2) + '² + ' + f(riseF, 2) + '²)', f(flen, 2) + ' م');
     h += step('تكعيب الشاحط', f(flen, 2) + ' × ' + f(B, 2) + ' × ' + f(ts, 2) + ' × ' + F + ' قلبة', f(vSlab, 3) + ' م³');
     h += step('تكعيب الدرجات (القلبة)', '0.5 × ' + f(rAct, 3) + ' × ' + f(t, 2) + ' × ' + f(B, 2) + ' × ' + treads + ' درجة', f(vSteps, 3) + ' م³');
