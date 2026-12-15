@@ -154,6 +154,7 @@
     {k:'r',  l:'ارتفاع القائمة', u:'م', d:'0.17'},
     {k:'t',  l:'عرض الدرجة', u:'م', d:'0.30', note:'افتراضي'},
     {k:'F',  l:'عدد القلبات', u:'عدد', d:'2'},
+    {k:'fr', l:'قوائم كل قلبة', u:'عدد', d:'', hint:1},
     {k:'ts', l:'سماكة الشاحط', u:'م', d:'0.15', note:'افتراضي'},
     {k:'tl', l:'سماكة البسطة', u:'م', d:'0.15', note:'افتراضي'},
     {k:'Lb', l:'عرض البسطة', u:'م', d:'1.20', note:'افتراضي'},
@@ -182,8 +183,18 @@
       + (fml ? '<div class="f">' + fml + '</div>' : '') + '<div class="r">' + res + '</div></div>';
   }
 
+  function rawVals() {
+    var o = {}, ins = $('inputs').querySelectorAll('input'), i;
+    for (i = 0; i < ins.length; i++) o[ins[i].dataset.k] = ins[i].value;
+    return o;
+  }
+  function splitRisers(total, flights) {
+    var base = Math.floor(total / flights), rem = total - base * flights, out = [], i;
+    for (i = 0; i < flights; i++) out.push(base + (i < rem ? 1 : 0));
+    return out;
+  }
   function calc() {
-    var v = {}, i, el, ins = $('inputs').querySelectorAll('input');
+    var raw = rawVals(), v = {}, i, el, ins = $('inputs').querySelectorAll('input');
     for (i = 0; i < ins.length; i++) { el = ins[i]; v[el.dataset.k] = num(el.value); }
     var H = v.H, B = v.B, r0 = v.r, t = v.t, F = Math.max(1, Math.round(v.F || 1)),
         ts = v.ts, tl = v.tl, Lb = v.Lb, nl = Math.max(0, Math.round(v.nl || 0)),
@@ -193,39 +204,74 @@
 
     var risers = Math.ceil(H / r0);
     var rAct = H / risers;
-    var treads = risers - 1;
-    var perFlight = Math.ceil(risers / F);
-    var treadsFlight = Math.max(0, perFlight - 1);
-    var runF = treadsFlight * t, riseF = perFlight * rAct;
-    var flen = Math.sqrt(runF * runF + riseF * riseF);
-    var vSlab = flen * B * ts * F;
-    var vSteps = 0.5 * rAct * t * B * treads;
+
+    // قوائم كل قلبة: من الخانة لو مكتوبة، وإلا تقسيم متساوي
+    var frRaw = (raw.fr || '').trim();
+    var parts = frRaw ? frRaw.split(/[^0-9]+/).filter(function (x) { return x !== ''; }).map(function (x) { return Math.round(parseFloat(x)); }) : [];
+    var auto = !parts.length;
+    if (auto) parts = splitRisers(risers, F);
+    var sumParts = 0;
+    for (i = 0; i < parts.length; i++) sumParts += parts[i];
+    var okCount = (parts.length === F);
+    var okSum = (sumParts === risers);
+
+    var fl = [], vSlab = 0, vSteps = 0, treadsTotal = 0;
+    for (i = 0; i < parts.length; i++) {
+      var rr = Math.max(1, parts[i]), td = Math.max(0, rr - 1);
+      var run = td * t, rise = rr * rAct, len = Math.sqrt(run * run + rise * rise);
+      var sl = len * B * ts, st = 0.5 * rAct * t * B * td;
+      fl.push({ r: rr, td: td, run: run, rise: rise, len: len, slab: sl, steps: st });
+      vSlab += sl; vSteps += st; treadsTotal += td;
+    }
     var vLand = nl * B * Lb * tl;
     var LbEff = Lbm > 0 ? Lbm : B;
     var vBeam = nb * LbEff * bh * bw;
+    var beamXMissing = (nbx > 0 && Lbx <= 0);
     var vBeamX = nbx * Lbx * bh * bw;
     if ($('h_Lbm')) $('h_Lbm').textContent = Lbm > 0 ? 'اللي كتبته' : '= عرض السلم (' + f(B, 2) + ') افتراضي';
-    if ($('h_Lbx')) $('h_Lbx').textContent = nbx > 0 ? (Lbx > 0 ? '' : 'اكتب الطول') : 'لو مفيش، سيبها 0';
-    var total = vSlab + vSteps + vLand + vBeam + vBeamX;
-    var ang = Math.atan2(riseF, runF) * 180 / Math.PI;
+    if ($('h_Lbx')) $('h_Lbx').textContent = nbx > 0 ? (Lbx > 0 ? 'اللي كتبته' : 'ناقص — اكتب الطول') : 'لو مفيش، سيبها 0';
+    if ($('h_fr')) $('h_fr').textContent = auto ? 'افتراضي: ' + parts.join(' + ') + ' = ' + sumParts : (okSum ? 'المجموع ' + sumParts + ' = ' + risers : 'المجموع ' + sumParts + ' ≠ ' + risers);
 
-    $('sum').innerHTML = '<span>إجمالي خرسانة الدور</span><b>' + f(total, 2) + '<span class="u">م³</span></b>';
+    var complete = okCount && okSum && !beamXMissing;
+    var total = vSlab + vSteps + vLand + vBeam + (beamXMissing ? 0 : vBeamX);
+    var ang = fl.length && fl[0].run > 0 ? Math.atan2(fl[0].rise, fl[0].run) * 180 / Math.PI : 0;
+
+    $('sum').innerHTML = complete
+      ? '<span>إجمالي خرسانة الدور</span><b>' + f(total, 2) + '<span class="u">م³</span></b>'
+      : '<span style="color:#b3261e">غير مكتمل — الأرقام مش متسقة</span><b style="color:#b3261e">—</b>';
+
     var h = '';
     h += step('عدد القوائم', 'ارتفاع الدور ÷ ارتفاع القائمة = ' + f(H, 2) + ' ÷ ' + f(r0, 2) + ' = ' + f(H / r0, 2) + ' → نقرّب لفوق', risers + ' قائمة');
     h += step('القائمة الفعلية', f(H, 2) + ' ÷ ' + risers, f(rAct, 3) + ' م (' + f(rAct * 100, 1) + ' سم)');
-    h += step('عدد الدرجات', risers + ' − 1 = ' + treads + ' درجة (آخر قائمة بتطلع على البسطة)', 'في القلبة: ' + risers + ' ÷ ' + F + ' = ' + perFlight + ' قوائم → ' + treadsFlight + ' درجات');
-    h += step('طول الشاحط', '√((' + treadsFlight + ' × ' + f(t, 2) + ')² + (' + perFlight + ' × ' + f(rAct, 3) + ')²) = √(' + f(runF, 2) + '² + ' + f(riseF, 2) + '²)', f(flen, 2) + ' م');
-    h += step('تكعيب الشاحط', f(flen, 2) + ' × ' + f(B, 2) + ' × ' + f(ts, 2) + ' × ' + F + ' قلبة', f(vSlab, 3) + ' م³');
-    h += step('تكعيب الدرجات (القلبة)', '0.5 × ' + f(rAct, 3) + ' × ' + f(t, 2) + ' × ' + f(B, 2) + ' × ' + treads + ' درجة', f(vSteps, 3) + ' م³');
+    h += step('قوائم كل قلبة', (auto ? 'افتراضي — تقسيم متساوي: ' : 'اللي كتبته: ') + parts.join(' + ') + ' = ' + sumParts,
+      (okCount && okSum) ? (parts.length + ' قلبة ✓') : 'غير متسق ✗');
+    if (!okCount) h += '<p class="note" style="color:#b3261e">عدد الأرقام (' + parts.length + ') مش زي عدد القلبات (' + F + ').</p>';
+    if (!okSum) h += '<p class="note" style="color:#b3261e">مجموع القوائم (' + sumParts + ') مش زي إجمالي القوائم (' + risers + ').</p>';
+
+    for (i = 0; i < fl.length; i++) {
+      var x = fl[i];
+      h += step('القلبة ' + (i + 1), x.r + ' قائمة → ' + x.td + ' درجة — أفقي ' + f(x.run, 2) + ' م، راسي ' + f(x.rise, 2) + ' م، شاحط ' + f(x.len, 2) + ' م',
+        f(x.slab, 3) + ' م³ شاحط + ' + f(x.steps, 3) + ' م³ درجات');
+    }
+    h += step('إجمالي الدرجات', 'مجموع (قوائم كل قلبة − 1) = ' + risers + ' − ' + parts.length + ' (آخر قائمة في كل قلبة على بسطة)', treadsTotal + ' درجة');
+    h += step('تكعيب الشاحط', 'مجموع القلبات: ' + fl.map(function (x) { return f(x.len, 2) + '×' + f(B, 2) + '×' + f(ts, 2); }).join(' + '), f(vSlab, 3) + ' م³');
+    h += step('تكعيب الدرجات', '0.5 × ' + f(rAct, 3) + ' × ' + f(t, 2) + ' × ' + f(B, 2) + ' × ' + treadsTotal + ' درجة', f(vSteps, 3) + ' م³');
     h += step('البسطات', nl + ' × ' + f(B, 2) + ' × ' + f(Lb, 2) + ' × ' + f(tl, 2), f(vLand, 3) + ' م³');
     h += step('كمرات السلم', f(LbEff, 2) + ' × ' + f(bh, 2) + ' × ' + f(bw, 2) + ' × ' + nb + ' كمرة',
       f(vBeam, 3) + ' م³' + (Lbm > 0 ? '' : ' (الطول = عرض السلم)'));
     if (nbx > 0) {
-      h += step('كمرات خارجية', f(Lbx, 2) + ' × ' + f(bh, 2) + ' × ' + f(bw, 2) + ' × ' + nbx + ' كمرة', f(vBeamX, 3) + ' م³');
+      h += step('كمرات خارجية', beamXMissing ? 'العدد ' + nbx + ' بس الطول فاضي' : f(Lbx, 2) + ' × ' + f(bh, 2) + ' × ' + f(bw, 2) + ' × ' + nbx + ' كمرة',
+        beamXMissing ? 'ناقص — اكتب الطول' : f(vBeamX, 3) + ' م³');
     }
-    h += step('الإجمالي', f(vSlab, 3) + ' + ' + f(vSteps, 3) + ' + ' + f(vLand, 3) + ' + ' + f(vBeam, 3) + (nbx > 0 ? ' + ' + f(vBeamX, 3) : ''),
-      f(total, 2) + ' م³', true);
-    h += '<p class="note">ميل السلم ≈ ' + f(ang, 1) + '° — الطول الأفقي للقلبة ' + f(runF, 2) + ' م والراسي ' + f(riseF, 2) + ' م.</p>';
+    if (complete) {
+      h += step('الإجمالي', f(vSlab, 3) + ' + ' + f(vSteps, 3) + ' + ' + f(vLand, 3) + ' + ' + f(vBeam, 3) + (nbx > 0 ? ' + ' + f(vBeamX, 3) : ''),
+        f(total, 2) + ' م³', true);
+    } else {
+      h += '<div class="step big" style="background:#ffe9e7;border-color:#f3c9c5"><div class="t" style="color:#b3261e">الإجمالي — غير مكتمل</div>'
+        + '<div class="f">مش بنطلع رقم نهائي لما الأرقام مش متسقة</div><div class="r" style="color:#b3261e">—</div></div>';
+    }
+    h += '<p class="note">ميل السلم ≈ ' + f(ang, 1) + '° — الطول الأفقي للقلبة ' + f(fl.length ? fl[0].run : 0, 2) + ' م والراسي ' + f(fl.length ? fl[0].rise : 0, 2) + ' م.</p>';
+    h += '<p class="note">كل قلبة بتنتهي على بسطة، فآخر قائمة في القلبة مش عليها درجة. البسطة نفسها محسوبة لوحدها في خانة البسطات.</p>';
     $('steps').innerHTML = h;
   }
 
